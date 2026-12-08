@@ -240,10 +240,26 @@ export type Cdb = {
   prazoMeses: number;
 };
 
-/** Lista curada de CDBs ficticios, com taxa expressa em % do CDI (como no mercado real). */
+/**
+ * CDBs de bancos reais, com a taxa em % do CDI. Nao existe fonte publica
+ * gratuita pra isso, entao os valores sao de referencia, conferidos em
+ * paginas de comparacao e nos bancos, e revisados toda semana (tarefa
+ * agendada). Mudam o tempo todo e variam por perfil de cliente: servem pra
+ * simular, nao como oferta. Faixa aceita: 80% a 130% do CDI.
+ */
+export const CDB_ATUALIZADO_EM = "2026-12-01";
+
 export const CDBS: Cdb[] = [
-  { id: "cdb-liquidez-diaria", banco: "Banco Aurora", percentualCdi: 100, liquidez: "diária", prazoMeses: 0 },
-  { id: "cdb-curto", banco: "Banco Bonança", percentualCdi: 108, liquidez: "no vencimento", prazoMeses: 6 },
-  { id: "cdb-medio", banco: "Banco Serra", percentualCdi: 115, liquidez: "no vencimento", prazoMeses: 12 },
-  { id: "cdb-longo", banco: "Banco Vale Real", percentualCdi: 122, liquidez: "no vencimento", prazoMeses: 24 },
+  { id: "cdb-liquidez-diaria", banco: "Nubank", percentualCdi: 100, liquidez: "diária", prazoMeses: 0 },
+  { id: "cdb-inter", banco: "Banco Inter", percentualCdi: 100, liquidez: "diária", prazoMeses: 0 },
+  { id: "cdb-curto", banco: "PicPay", percentualCdi: 102.25, liquidez: "no vencimento", prazoMeses: 3 },
+  { id: "cdb-medio", banco: "Banco BV", percentualCdi: 110, liquidez: "no vencimento", prazoMeses: 12 },
+  { id: "cdb-longo", banco: "Banco Bmg", percentualCdi: 107, liquidez: "no vencimento", prazoMeses: 36 },
 ];
+
+/** CDB com prazo mais proximo do pedido (usado pelo Planejador). */
+export function cdbPorPrazo(meses: number): Cdb {
+  return CDBS.filter((c) => c.prazoMeses > 0).reduce((melhor, c) =>
+    Math.abs(c.prazoMeses - meses) < Math.abs(melhor.prazoMeses - meses) ? c : melhor,
+  );
+}

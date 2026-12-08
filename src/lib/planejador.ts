@@ -1,6 +1,6 @@
 import { ACOES, acaoPorTicker } from "@/lib/acoes";
 import { PERFIS } from "@/lib/perfilInvestidor";
-import { CDBS, TITULOS_TESOURO } from "@/lib/rendaFixa";
+import { CDBS, cdbPorPrazo, TITULOS_TESOURO } from "@/lib/rendaFixa";
 
 export type Objetivo = "seguranca" | "equilibrado" | "rentabilidade";
 
@@ -96,10 +96,7 @@ function planoRendaFixa(valor: number, prazoAnos: number): ItemPlano[] {
   // Prazo mais longo: metade num CDB de prazo parecido, metade no
   // Tesouro (Prefixado se ate ~5 anos, IPCA+ se mais longo, protege
   // da inflacao em horizontes bem distantes).
-  const cdb =
-    prazoAnos <= 2
-      ? CDBS.find((c) => c.prazoMeses === 12)!
-      : CDBS.find((c) => c.prazoMeses === 24)!;
+  const cdb = cdbPorPrazo(prazoAnos <= 2 ? 12 : 36);
   const titulo =
     prazoAnos <= 5
       ? TITULOS_TESOURO.find((t) => t.indexador === "Prefixado")!

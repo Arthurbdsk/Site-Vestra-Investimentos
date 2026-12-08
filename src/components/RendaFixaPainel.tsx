@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { Loader2, Landmark, PiggyBank, TrendingUp } from "lucide-react";
-import { CDBS } from "@/lib/rendaFixa";
+import { CDBS, CDB_ATUALIZADO_EM } from "@/lib/rendaFixa";
 import { investirRendaFixa, resgatarRendaFixa } from "@/app/simulador/operacoesRendaFixa";
 import type { Resultado } from "@/app/simulador/operacoes";
 import { brl, numero, data as fmtData } from "@/lib/formato";
@@ -126,6 +126,13 @@ export function RendaFixaPainel({ posicoes }: { posicoes: PosicaoRendaFixa[] }) 
           <div className="mt-10">
             <p className="font-mono text-[11px] uppercase tracking-widest text-ink-muted">
               CDB (renda fixa privada)
+            </p>
+            <p className="mt-1 text-xs text-ink-muted">
+              Taxas de referência de bancos reais, conferidas em{" "}
+              {fmtData(CDB_ATUALIZADO_EM)} e revisadas toda semana. Variam por
+              cliente e mudam o tempo todo, então confira no app do banco antes
+              de aplicar dinheiro de verdade. Têm garantia do FGC até R$ 250 mil
+              por instituição.
             </p>
             <ul className="mt-3 grid gap-px bg-[var(--rule)] sm:grid-cols-2">
               {CDBS.map((c, i) => (
@@ -256,7 +263,7 @@ function CdbCartao({
         <div>
           <p className="font-semibold text-ink">{cdb.banco}</p>
           <p className="text-sm text-ink-muted">
-            {cdb.percentualCdi}% do CDI · liquidez {cdb.liquidez}
+            {numero(cdb.percentualCdi, 2)}% do CDI · liquidez {cdb.liquidez}
             {cdb.prazoMeses > 0 ? ` · ${cdb.prazoMeses} meses` : ""}
           </p>
         </div>
@@ -268,7 +275,7 @@ function CdbCartao({
         onConfirmar={async (valor) => {
           const r = await investirRendaFixa(
             "cdb",
-            `CDB ${cdb.banco} (${cdb.percentualCdi}% do CDI)`,
+            `CDB ${cdb.banco} (${numero(cdb.percentualCdi, 2)}% do CDI)`,
             valor,
             taxaAnual,
           );
