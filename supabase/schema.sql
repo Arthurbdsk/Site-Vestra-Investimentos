@@ -129,6 +129,11 @@ alter table public.ordens_pendentes drop constraint if exists ordens_pendentes_a
 alter table public.ordens_pendentes add constraint ordens_pendentes_alvo_ou_abertura
   check (executar_na_abertura or preco_alvo is not null);
 
+-- gatilho: em que sentido o preco precisa cruzar o alvo. 'maior_igual'
+-- (stop gain / venda limitada) ou 'menor_igual' (stop loss / compra limitada).
+alter table public.ordens_pendentes add column if not exists gatilho text
+  check (gatilho in ('maior_igual','menor_igual'));
+
 -- ordem_irma_id: liga um stop-loss ao stop-gain criado junto (mesma
 -- compra do agente). Quando uma executa, a outra e cancelada automatico
 -- (ver executar_ordem_pendente), senao ela ficaria pendente pra sempre
@@ -878,6 +883,13 @@ begin
     raise exception 'Nao consegui confirmar o preco de %. Tente de novo em instantes.', p_ticker;
   end if;
 
+  -- Ordem limitada: executar_ordem_pendente (e so ela) define este valor
+  -- local da transacao depois de confirmar, aqui dentro do banco, que o
+  -- mercado alcancou o alvo. Fora disso fica vazio e vale o mercado.
+  if nullif(current_setting('vestra.preco_execucao', true), '') is not null then
+    v_preco := round(current_setting('vestra.preco_execucao', true)::numeric, 2);
+  end if;
+
   v_custo := round(p_qtd * v_preco, 2);
 
   select saldo into v_saldo from public.perfis where id = v_usuario for update;
@@ -948,6 +960,13 @@ begin
   v_preco := public.garantir_cotacao(upper(trim(p_ticker)));
   if v_preco is null or v_preco <= 0 then
     raise exception 'Nao consegui confirmar o preco de %. Tente de novo em instantes.', p_ticker;
+  end if;
+
+  -- Ordem limitada: executar_ordem_pendente (e so ela) define este valor
+  -- local da transacao depois de confirmar, aqui dentro do banco, que o
+  -- mercado alcancou o alvo. Fora disso fica vazio e vale o mercado.
+  if nullif(current_setting('vestra.preco_execucao', true), '') is not null then
+    v_preco := round(current_setting('vestra.preco_execucao', true)::numeric, 2);
   end if;
 
   select * into v_pos from public.posicoes
@@ -1273,6 +1292,8 @@ returns json language plpgsql security definer set search_path = public as $$
 declare
   v_usuario uuid := auth.uid();
   v_id      uuid;
+  v_atual   numeric;
+  v_gatilho text;
 begin
   if v_usuario is null then
     raise exception 'Voce precisa estar logado.';
@@ -1287,8 +1308,25 @@ begin
     raise exception 'Preco alvo invalido.';
   end if;
 
-  insert into public.ordens_pendentes (usuario_id, ticker, tipo, quantidade, preco_alvo, ordem_irma_id)
-  values (v_usuario, p_ticker, p_tipo, p_qtd, p_preco_alvo, p_ordem_irma_id)
+  -- Sentido do gatilho pelo preco de agora: venda acima do preco = stop
+  -- gain (dispara ao subir), venda abaixo = stop loss (dispara ao cair).
+  -- Compra abaixo do preco = limitada (dispara ao cair), acima = dispara
+  -- ao subir. Sem cotacao agora, vale o padrao de cada tipo.
+  begin
+    v_atual := public.garantir_cotacao(upper(trim(p_ticker)));
+  exception when others then
+    v_atual := null;
+  end;
+  if v_atual is null or v_atual <= 0 then
+    v_gatilho := case when p_tipo = 'vender' then 'maior_igual' else 'menor_igual' end;
+  elsif p_tipo = 'vender' then
+    v_gatilho := case when p_preco_alvo >= v_atual then 'maior_igual' else 'menor_igual' end;
+  else
+    v_gatilho := case when p_preco_alvo <= v_atual then 'menor_igual' else 'maior_igual' end;
+  end if;
+
+  insert into public.ordens_pendentes (usuario_id, ticker, tipo, quantidade, preco_alvo, ordem_irma_id, gatilho)
+  values (v_usuario, p_ticker, p_tipo, p_qtd, p_preco_alvo, p_ordem_irma_id, v_gatilho)
   returning id into v_id;
 
   -- Liga de volta: a primeira ordem do par (stop loss ou stop gain,
@@ -1400,6 +1438,8 @@ declare
   v_usuario   uuid := auth.uid();
   v_ordem     public.ordens_pendentes%rowtype;
   v_resultado json;
+  v_mercado   numeric;
+  v_gatilho   text;
 begin
   if v_usuario is null then
     raise exception 'Voce precisa estar logado.';
@@ -1413,11 +1453,29 @@ begin
     return json_build_object('ok', false, 'motivo', 'ja_processada');
   end if;
 
+  -- Ordem com preco-alvo: confere AQUI se o mercado alcancou o alvo e
+  -- executa exatamente no preco-alvo (ex: stop gain em 40,90 e a acao
+  -- bate 41: vende a 40,90). O cliente nunca informa preco.
+  if not v_ordem.executar_na_abertura and v_ordem.preco_alvo is not null then
+    v_mercado := public.garantir_cotacao(v_ordem.ticker);
+    v_gatilho := coalesce(v_ordem.gatilho,
+      case when v_ordem.tipo = 'vender' then 'maior_igual' else 'menor_igual' end);
+    if v_mercado is null or v_mercado <= 0 then
+      return json_build_object('ok', false, 'motivo', 'sem_cotacao');
+    end if;
+    if (v_gatilho = 'maior_igual' and v_mercado < v_ordem.preco_alvo)
+       or (v_gatilho = 'menor_igual' and v_mercado > v_ordem.preco_alvo) then
+      return json_build_object('ok', false, 'motivo', 'nao_atingiu');
+    end if;
+    perform set_config('vestra.preco_execucao', v_ordem.preco_alvo::text, true);
+  end if;
+
   if v_ordem.tipo = 'comprar' then
     v_resultado := public.comprar(v_ordem.ticker, v_ordem.quantidade);
   else
     v_resultado := public.vender(v_ordem.ticker, v_ordem.quantidade);
   end if;
+  perform set_config('vestra.preco_execucao', '', true);
 
   update public.ordens_pendentes
     set status = 'executada', executada_em = now()

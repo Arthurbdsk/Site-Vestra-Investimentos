@@ -30,6 +30,7 @@ type OrdemPendente = {
   quantidade: number;
   preco_alvo: number | null;
   executar_na_abertura: boolean;
+  gatilho?: "maior_igual" | "menor_igual" | null;
 };
 
 type AlertaPreco = {
@@ -172,11 +173,19 @@ export async function processarOrdens(
   supabase: Awaited<ReturnType<typeof criarClienteServidor>>,
   usuarioId: string,
 ): Promise<number> {
-  const { data: ordens } = await supabase
+  // gatilho so existe depois da migracao 012; sem ela, cai no select antigo.
+  let { data: ordens, error: erroOrdens } = await supabase
     .from("ordens_pendentes")
-    .select("id, ticker, tipo, quantidade, preco_alvo, executar_na_abertura")
+    .select("id, ticker, tipo, quantidade, preco_alvo, executar_na_abertura, gatilho")
     .eq("usuario_id", usuarioId)
     .eq("status", "pendente");
+  if (erroOrdens) {
+    ({ data: ordens } = await supabase
+      .from("ordens_pendentes")
+      .select("id, ticker, tipo, quantidade, preco_alvo, executar_na_abertura")
+      .eq("usuario_id", usuarioId)
+      .eq("status", "pendente"));
+  }
 
   if (!ordens || ordens.length === 0) return 0;
 
@@ -194,14 +203,16 @@ export async function processarOrdens(
       if (preco === null) continue;
 
       const precoAlvo = Number(ordem.preco_alvo);
-      const atingiu =
-        ordem.tipo === "comprar" ? preco <= precoAlvo : preco >= precoAlvo;
+      // Stop gain / venda limitada dispara ao subir; stop loss / compra
+      // limitada, ao cair. O banco confere de novo e executa no preco-alvo.
+      const sobe = (ordem.gatilho ?? (ordem.tipo === "vender" ? "maior_igual" : "menor_igual")) === "maior_igual";
+      const atingiu = sobe ? preco >= precoAlvo : preco <= precoAlvo;
       if (!atingiu) continue;
     }
 
     // executar_ordem_pendente confirma que a ordem ainda esta pendente,
-    // executa a compra/venda (preco de novo vem de garantir_cotacao
-    // dentro do banco, nao do que foi lido aqui so pra checar o alvo) e
+    // executa a compra/venda (no preco-alvo, depois de o banco confirmar
+    // por conta propria que o mercado o alcancou) e
     // marca como executada, tudo numa unica transacao atomica: evita
     // executar a mesma ordem 2x se isso rodar em paralelo (dois
     // carregamentos de pagina quase juntos).
