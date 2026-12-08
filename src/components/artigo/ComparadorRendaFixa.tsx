@@ -31,7 +31,7 @@ function rendimentoPoupanca(selic: number): number {
 export function ComparadorRendaFixa() {
   const [valor, setValor] = useState(10000);
   const [meses, setMeses] = useState(24);
-  const [selic, setSelic] = useState(10.5);
+  const [selic, setSelic] = useState(13.75);
   const [pctCdi, setPctCdi] = useState(100);
 
   const anos = meses / 12;

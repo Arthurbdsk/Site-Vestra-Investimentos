@@ -7,17 +7,33 @@
 export type ResultadoTaxa = { ok: true; taxaAnual: number; referencia: string };
 
 /**
- * Taxa Selic/CDI. O endpoint ao vivo da brapi (/api/v2/prime-rate) exige
- * plano pago ("FEATURE_NOT_AVAILABLE" no plano gratuito), entao usamos um
- * valor fixo aproximado, atualizado manualmente aqui de vez em quando.
- * Nao e ao vivo, mas fica perto o suficiente da taxa real pra fins
- * educativos.
+ * Taxa CDI anualizada (base 252), ao vivo na API de dados abertos do Banco
+ * Central (serie SGS 4389), sem chave e sem custo. O valor fixo abaixo so
+ * entra como reserva se o BCB estiver fora do ar; atualize-o de vez em
+ * quando pra nao ficar muito longe da taxa real.
  */
-const CDI_APROXIMADO = 0.15; // 15% ao ano, atualize aqui quando a Selic mudar
-const CDI_ATUALIZADO_EM = "2026-01";
+const CDI_RESERVA = 0.1365; // 13,65% ao ano
+const CDI_RESERVA_EM = "2026-12";
 
 export async function buscarTaxaCDI(): Promise<ResultadoTaxa> {
-  return { ok: true, taxaAnual: CDI_APROXIMADO, referencia: CDI_ATUALIZADO_EM };
+  try {
+    const resposta = await fetch(
+      "https://api.bcb.gov.br/dados/serie/bcdata.sgs.4389/dados/ultimos/1?formato=json",
+      { next: { revalidate: 6 * 60 * 60 } },
+    );
+    if (resposta.ok) {
+      const json = await resposta.json();
+      const ultimo = Array.isArray(json) ? json[json.length - 1] : null;
+      const taxa = Number(ultimo?.valor) / 100;
+      const [, mes, ano] = String(ultimo?.data ?? "").split("/");
+      if (Number.isFinite(taxa) && taxa > 0 && taxa < 1 && mes && ano) {
+        return { ok: true, taxaAnual: taxa, referencia: `${ano}-${mes}` };
+      }
+    }
+  } catch {
+    // cai na reserva abaixo
+  }
+  return { ok: true, taxaAnual: CDI_RESERVA, referencia: CDI_RESERVA_EM };
 }
 
 export type TituloTesouro = {
