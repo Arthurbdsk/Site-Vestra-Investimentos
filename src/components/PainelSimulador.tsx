@@ -11,6 +11,7 @@ import { SeTivesseInvestido } from "./SeTivesseInvestido";
 import { NoticiasFinanceiras } from "./NoticiasFinanceiras";
 import { RendaFixaPainel, type PosicaoRendaFixa } from "./RendaFixaPainel";
 import { StatusMercado } from "./StatusMercado";
+import { MercadoIbovespa } from "./MercadoIbovespa";
 import { LogoAcao } from "./LogoAcao";
 import { ExplorarBr } from "./ExplorarBr";
 import { ExplorarFii } from "./ExplorarFii";
@@ -441,6 +442,8 @@ export function PainelSimulador({
               transition={{ duration: 0.3 }}
             >
               {aba === "inicio" && (
+                <>
+                <MercadoIbovespa />
                 <Inicio
                   apelido={apelido}
                   saudacao={saudacao}
@@ -453,6 +456,7 @@ export function PainelSimulador({
                   melhorPosicao={melhorPosicao}
                   aoExplorar={() => setAba("explorar")}
                 />
+                </>
               )}
 
               {aba === "carteira" && (
@@ -518,6 +522,7 @@ export function PainelSimulador({
 
               {aba === "explorar" && (
                 <>
+                  <MercadoIbovespa />
                   <MaioresVariacoes cotacoes={cotacoes} aoVerDetalhe={(ticker) => setDetalhe(ticker)} />
                   <Explorar
                     favoritos={favoritosSet}
