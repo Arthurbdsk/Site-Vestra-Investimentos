@@ -10,6 +10,7 @@ import { fiiPorTicker } from "@/lib/fiis";
 import { etfPorTicker } from "@/lib/etfs";
 import type { Acao } from "@/lib/acoes";
 import type { AcaoB3 } from "@/lib/buscaAcoes";
+import { buscarPrecoAcao } from "@/lib/precoAcaoCliente";
 import { corDoSetor } from "@/lib/coresSetor";
 import { brl, numero } from "@/lib/formato";
 
@@ -40,13 +41,9 @@ export function CartaoAcaoPopular({
   useEffect(() => {
     if (dadosPre) return;
     let cancelado = false;
-    fetch(`/api/acoes?q=${encodeURIComponent(acao.ticker)}`)
-      .then((r) => r.json())
-      .then((json) => {
-        if (cancelado || !json.acoes) return;
-        const encontrada = json.acoes.find(
-          (a: AcaoB3) => a.ticker === acao.ticker,
-        );
+    buscarPrecoAcao(acao.ticker)
+      .then((encontrada) => {
+        if (cancelado) return;
         if (encontrada?.preco != null) {
           setDados({ preco: encontrada.preco, variacao: encontrada.variacao ?? 0, logo: encontrada.logo ?? null });
         }
