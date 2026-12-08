@@ -4,12 +4,15 @@
  * original, sem recomendacao de compra especifica (ver /termos).
  */
 import type { NomeWidget } from "@/components/artigo/WidgetArtigo";
+import type { NomeFigura } from "@/components/artigo/FiguraArtigo";
 
 export type BlocoArtigo =
   | { tipo: "paragrafo"; texto: string }
   | { tipo: "subtitulo"; texto: string }
   /** Calculadora interativa no meio do texto (ver components/artigo). */
-  | { tipo: "widget"; nome: NomeWidget };
+  | { tipo: "widget"; nome: NomeWidget }
+  /** Figura editorial em SVG (ver components/artigo/FiguraArtigo). */
+  | { tipo: "figura"; nome: NomeFigura };
 
 /**
  * Capas por TEMA, nao uma por artigo.
@@ -64,6 +67,9 @@ function h(texto: string): BlocoArtigo {
 }
 function w(nome: NomeWidget): BlocoArtigo {
   return { tipo: "widget", nome };
+}
+function f(nome: NomeFigura): BlocoArtigo {
+  return { tipo: "figura", nome };
 }
 
 export const POSTS_BLOG: PostBlog[] = [
@@ -244,6 +250,7 @@ export const POSTS_BLOG: PostBlog[] = [
       p(
         "Colocar todo o dinheiro numa ação só significa que o resultado da sua carteira inteira depende do que acontece com uma empresa específica. Um problema pontual dela (uma crise, uma mudança de mercado, um erro de gestão) pode derrubar um patrimônio inteiro, mesmo que o resto da economia vá bem.",
       ),
+      f("diversificacao"),
       h("Diversificar entre setores, não só entre ações"),
       p(
         "Ter cinco ações não é diversificação de verdade se todas forem do mesmo setor: um problema que afete o setor bancário, por exemplo, afeta todos os bancos juntos. Diversificar de verdade envolve misturar setores diferentes (energia, tecnologia, consumo, bancos), e também classes de ativo diferentes, como renda fixa e renda variável.",
@@ -279,6 +286,7 @@ export const POSTS_BLOG: PostBlog[] = [
       p(
         "Dividend yield é o total pago em dividendos num período dividido pelo preço da ação, mostrado em porcentagem. Um dividend yield de 6% ao ano, por exemplo, significa que a empresa pagou o equivalente a 6% do preço da ação em dividendos naquele período.",
       ),
+      f("dividendo-antes-depois"),
       h("Dividend yield alto nem sempre é bom sinal"),
       p(
         "Um yield alto pode significar uma empresa sólida distribuindo lucro de forma consistente, mas também pode ser sinal de um preço de ação que caiu bastante (o que aumenta o yield artificialmente, já que ele é calculado sobre o preço atual). Vale sempre olhar o histórico de pagamentos, não só o número de um único período.",
@@ -498,6 +506,7 @@ export const POSTS_BLOG: PostBlog[] = [
       p(
         "No juro simples, aplicar R$ 1.000 a 10% ao ano rende R$ 100 todo ano, sempre igual. No composto, o primeiro ano rende R$ 100, o segundo rende sobre R$ 1.100, o terceiro sobre R$ 1.210, e assim por diante. Nos primeiros anos a diferença parece pequena; em duas ou três décadas ela é o que separa os dois resultados por uma distância enorme.",
       ),
+      f("juros-simples-composto"),
       h("Tempo pesa mais que valor"),
       p(
         "Essa é a parte contraintuitiva: quem começa cedo com pouco costuma terminar à frente de quem começa tarde com muito, porque o composto precisa de tempo pra agir. Cada ano a mais de aplicação não adiciona um pedaço igual ao anterior, adiciona um pedaço maior, já que a base sobre a qual o rendimento incide cresceu.",
@@ -589,6 +598,7 @@ export const POSTS_BLOG: PostBlog[] = [
       p(
         "Dinheiro na conta corrente rende zero nominal, o que significa ganho real negativo em qualquer ano com inflação. Não é uma perda visível (o saldo não diminui), mas o que aquele saldo compra vai encolhendo mês a mês. É a forma mais silenciosa de perder dinheiro.",
       ),
+      f("inflacao-poder-de-compra"),
       h("Aplicações atreladas à inflação"),
       p(
         "Existem títulos que pagam a inflação mais uma taxa fixa, como o Tesouro IPCA+. A lógica deles é justamente garantir ganho real: independentemente de a inflação vir alta ou baixa, você recebe ela mais um percentual acima. Isso os torna comuns em objetivos de prazo longo, em que a inflação acumulada pesa muito.",
@@ -667,6 +677,7 @@ export const POSTS_BLOG: PostBlog[] = [
       p(
         "Esse é o mal-entendido mais comum. Um título prefixado tem rendimento definido se você levar até o vencimento, mas o preço dele oscila todos os dias no mercado. Vender antes da data pode significar receber menos do que aplicou, especialmente se a taxa de juros subiu no meio do caminho. Renda fixa previsível até o fim, não estável no meio.",
       ),
+      f("renda-fixa-variavel"),
       h("Renda variável: o retorno vem de duas fontes"),
       p(
         "Em ações e fundos imobiliários, o retorno vem da valorização do preço e da distribuição de resultado (dividendos ou rendimentos). Nenhuma das duas é garantida: empresa pode não dar lucro, imóvel pode ficar vago, e o preço pode passar anos abaixo do que você pagou.",
