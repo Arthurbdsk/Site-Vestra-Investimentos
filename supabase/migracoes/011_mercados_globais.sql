@@ -24,7 +24,7 @@ begin
   if upper(p_moeda) = 'BRL' then
     return 1;
   end if;
-  if upper(p_moeda) not in ('USD','JPY','HKD','CNY','KRW','GBP','EUR','CAD','AUD','INR') then
+  if upper(p_moeda) not in ('USD','JPY','HKD','CNY','KRW','GBP','EUR','CAD','AUD','INR','CHF','SEK','NOK','DKK','NZD','SGD','MYR','THB','IDR','MXN','ZAR','ILS','PLN','CZK','TRY') then
     return null;
   end if;
 
@@ -73,7 +73,7 @@ declare
   v_variacao numeric := 0;
   v_fx       numeric;
 begin
-  if p_ticker !~ '^[A-Z0-9]{1,12}\.(T|HK|SS|SZ|KS|L|DE|PA|TO|AX|NS)$' then
+  if p_ticker !~ '^[A-Z0-9&-]{1,14}\.(T|HK|SS|SZ|KS|KQ|NS|BO|SI|KL|BK|JK|L|DE|PA|MC|MI|AS|BR|LS|VI|HE|IR|SW|ST|OL|CO|WA|PR|IS|TO|V|AX|NZ|MX|JO|TA)$' then
     return null;
   end if;
 
@@ -104,10 +104,11 @@ begin
     v_variacao := round(((v_preco - v_prev) / v_prev) * 100, 2);
   end if;
 
-  -- Londres cota em centavos de libra ("GBp").
-  if v_moeda = 'GBp' then
+  -- Londres, Joanesburgo e Tel Aviv cotam na subunidade (centavos de
+  -- libra "GBp", de rand "ZAc", agorot "ILA").
+  if v_moeda in ('GBp', 'ZAc', 'ILA') then
     v_preco := v_preco / 100;
-    v_moeda := 'GBP';
+    v_moeda := case v_moeda when 'GBp' then 'GBP' when 'ZAc' then 'ZAR' else 'ILS' end;
   end if;
 
   v_fx := public.garantir_fx_para_brl(v_moeda);
@@ -163,7 +164,7 @@ begin
     v_mercado := 'br';
   elsif p_ticker ~ '^[A-Z]{1,5}$' then
     v_mercado := 'us';
-  elsif p_ticker ~ '^[A-Z0-9]{1,12}\.(T|HK|SS|SZ|KS|L|DE|PA|TO|AX|NS)$' then
+  elsif p_ticker ~ '^[A-Z0-9&-]{1,14}\.(T|HK|SS|SZ|KS|KQ|NS|BO|SI|KL|BK|JK|L|DE|PA|MC|MI|AS|BR|LS|VI|HE|IR|SW|ST|OL|CO|WA|PR|IS|TO|V|AX|NZ|MX|JO|TA)$' then
     -- Bolsas de fora (Toquio, Hong Kong, Xangai, Shenzhen, Seul, Londres,
     -- Frankfurt, Paris, Toronto, Sydney, India): sufixo do Yahoo Finance.
     return public.garantir_cotacao_global(p_ticker);

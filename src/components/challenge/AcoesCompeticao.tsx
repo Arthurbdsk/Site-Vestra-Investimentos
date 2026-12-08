@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Loader2, Trophy, Copy, Check } from "lucide-react";
 import { entrarCompeticao, operarCompeticao } from "@/app/competicoes/operacoes";
 import { TESE_MAXIMA, TESE_MINIMA, validarOrdem } from "@/lib/challenge";
-import { MERCADOS_GLOBAIS } from "@/lib/mercadosGlobais";
+import { BuscaMercadosGlobais } from "./BuscaMercadosGlobais";
 
 const campo =
   "w-full border border-[var(--rule)] bg-paper px-3 py-2 text-sm text-ink outline-none focus:border-blue";
@@ -87,7 +87,6 @@ export function FormOrdemCompeticao({
   const [tipo, setTipo] = useState<"compra" | "venda">("compra");
   const [ticker, setTicker] = useState("");
   const [quantidade, setQuantidade] = useState(1);
-  const [mercadoAberto, setMercadoAberto] = useState<string | null>(null);
   const [tese, setTese] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [retorno, setRetorno] = useState<{ ok: boolean; texto: string } | null>(null);
@@ -142,7 +141,7 @@ export function FormOrdemCompeticao({
           <input
             id="ordem-ticker"
             value={ticker}
-            onChange={(e) => setTicker(e.target.value.toUpperCase().replace(/[^A-Z0-9.]/g, "").slice(0, 14))}
+            onChange={(e) => setTicker(e.target.value.toUpperCase().replace(/[^A-Z0-9.&-]/g, "").slice(0, 14))}
             placeholder="PETR4, AAPL, 7203.T..."
             list={tipo === "venda" ? "tickers-carteira" : undefined}
             className={`${campo} font-mono uppercase`}
@@ -166,53 +165,7 @@ export function FormOrdemCompeticao({
         </div>
       </div>
 
-      {tipo === "compra" && (
-        <div>
-          <p className={rotulo}>Mercados globais</p>
-          <div className="flex flex-wrap gap-1">
-            {MERCADOS_GLOBAIS.map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => setMercadoAberto(mercadoAberto === m.id ? null : m.id)}
-                aria-pressed={mercadoAberto === m.id}
-                className={`border px-2 py-1 font-mono text-[11px] transition-colors ${
-                  mercadoAberto === m.id
-                    ? "border-blue bg-blue text-onblue"
-                    : "border-[var(--rule)] text-ink-muted hover:border-blue hover:text-ink"
-                }`}
-              >
-                {m.pais}
-              </button>
-            ))}
-          </div>
-          {MERCADOS_GLOBAIS.filter((m) => m.id === mercadoAberto).map((m) => (
-            <div key={m.id} className="mt-2 border border-[var(--rule)]">
-              <p className="border-b border-[var(--rule)] bg-paper-alt px-2 py-1 font-mono text-[10px] uppercase tracking-widest text-ink-muted">
-                {m.bolsa} · preços em {m.moeda}, convertidos pra R$
-              </p>
-              <ul>
-                {m.ativos.map((a) => (
-                  <li key={a.ticker} className="border-b border-[var(--rule)] last:border-b-0">
-                    <button
-                      type="button"
-                      onClick={() => setTicker(a.ticker)}
-                      className="flex w-full items-center justify-between px-2 py-1.5 text-left text-sm transition-colors hover:bg-paper-alt"
-                    >
-                      <span className="text-ink">{a.nome}</span>
-                      <span className="font-mono text-xs text-ink-muted">{a.ticker}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-          <p className="mt-1 text-xs text-ink-muted">
-            Qualquer ação dessas bolsas vale: use o código do Yahoo Finance
-            (ex: 7203.T, 0700.HK, 600519.SS).
-          </p>
-        </div>
-      )}
+      {tipo === "compra" && <BuscaMercadosGlobais aoEscolher={setTicker} />}
 
       <div>
         <label htmlFor="ordem-tese" className={rotulo}>
