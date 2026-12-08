@@ -7,7 +7,8 @@ export const dynamic = "force-dynamic";
 
 /** CDI/Selic atual + titulos do Tesouro Direto, pra montar a aba de renda fixa. */
 export async function GET() {
-  const [cdi, tesouro] = await Promise.all([buscarTaxaCDI(), buscarTesouroDireto()]);
+  const cdi = await buscarTaxaCDI();
+  const tesouro = await buscarTesouroDireto(cdi.taxaAnual);
 
   return NextResponse.json({
     cdi: { taxaAnual: cdi.taxaAnual, referencia: cdi.referencia },

@@ -91,13 +91,13 @@ export function RendaFixaPainel({ posicoes }: { posicoes: PosicaoRendaFixa[] }) 
             <TrendingUp size={20} className="text-blue" />
             <div>
               <p className="font-mono text-[11px] uppercase tracking-widest text-ink-muted">
-                CDI aproximado
+                CDI
               </p>
               <p className="font-mono text-xl tabular text-ink">
                 {numero(estado.cdi * 100, 2)}% ao ano
               </p>
               <p className="mt-0.5 text-xs text-ink-muted">
-                Valor de referência atualizado manualmente, não ao vivo.
+                Taxa do Banco Central, atualizada todo dia útil.
               </p>
             </div>
           </div>
@@ -131,8 +131,8 @@ export function RendaFixaPainel({ posicoes }: { posicoes: PosicaoRendaFixa[] }) 
               Tesouro Direto
             </p>
             <p className="mt-1 text-xs text-ink-muted">
-              Taxas aproximadas dos tipos reais de título (Selic, Prefixado,
-              IPCA+), atualizadas manualmente, não ao vivo.
+              Taxas de compra do dia, publicadas pelo Tesouro Nacional (Selic,
+              Prefixado, IPCA+).
             </p>
             <ul className="mt-3 grid gap-px bg-[var(--rule)] sm:grid-cols-2">
               {estado.tesouro.slice(0, 8).map((t, i) => (
