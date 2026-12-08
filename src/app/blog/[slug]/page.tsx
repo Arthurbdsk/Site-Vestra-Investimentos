@@ -8,6 +8,7 @@ import { usuarioAtual } from "@/lib/supabase/server";
 import Image from "next/image";
 import { POSTS_BLOG, postPorSlug, CAPAS } from "@/lib/blog";
 import { WidgetArtigo } from "@/components/artigo/WidgetArtigo";
+import { FiguraArtigo } from "@/components/artigo/FiguraArtigo";
 import { data as fmtData } from "@/lib/formato";
 
 const BASE_URL = "https://vestra-simulator.com.br";
@@ -127,6 +128,9 @@ export default async function PostBlogPage({
                     {bloco.texto}
                   </h2>
                 );
+              }
+              if (bloco.tipo === "figura") {
+                return <FiguraArtigo key={i} nome={bloco.nome} />;
               }
               if (bloco.tipo === "widget") {
                 return <WidgetArtigo key={i} nome={bloco.nome} />;
