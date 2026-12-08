@@ -47,6 +47,10 @@ export async function buscarFundosB3(
 // curta), valido enquanto o processo do servidor Node estiver de pe.
 const CACHE_BUSCA = new Map<string, { at: number; data: ResultadoBusca }>();
 const TTL_CACHE_MS = 9_000;
+/** Ultimo resultado bom de cada busca, guardado por mais tempo. Se a brapi
+ * recusar (limite de requisicoes com muita gente usando ao mesmo tempo),
+ * mostrar uma lista de alguns minutos atras e melhor que uma tela de erro. */
+const TTL_RESERVA_MS = 30 * 60_000;
 
 /** Tamanho de pagina da lista de resultados da busca (equilibra cobertura
  * da bolsa inteira com o tempo de resposta da brapi). */
@@ -80,18 +84,27 @@ async function buscarNaBrapi(
     return cacheado.data;
   }
 
+  const reserva = (): ResultadoBusca => {
+    if (cacheado && cacheado.at > Date.now() - TTL_RESERVA_MS) return cacheado.data;
+    return {
+      ok: false,
+      motivo: "erro",
+      mensagem: "Não foi possível buscar as ações agora. Tente de novo em instantes.",
+    };
+  };
+
   try {
-    const resposta = await fetch(
-      `https://brapi.dev/api/quote/list?${params.toString()}`,
-      { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" },
-    );
-    if (!resposta.ok) {
-      return {
-        ok: false,
-        motivo: "erro",
-        mensagem: "Não foi possível buscar as ações agora. Tente de novo em instantes.",
-      };
+    const url = `https://brapi.dev/api/quote/list?${params.toString()}`;
+    const buscar = () =>
+      fetch(url, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
+
+    let resposta = await buscar();
+    // 429 (limite) e 5xx costumam passar numa segunda tentativa.
+    if (resposta.status === 429 || resposta.status >= 500) {
+      await new Promise((r) => setTimeout(r, 600));
+      resposta = await buscar();
     }
+    if (!resposta.ok) return reserva();
 
     const json = await resposta.json();
     const lista = Array.isArray(json.stocks) ? json.stocks : [];
@@ -126,10 +139,6 @@ async function buscarNaBrapi(
     CACHE_BUSCA.set(chaveCache, { at: Date.now(), data: resultado });
     return resultado;
   } catch {
-    return {
-      ok: false,
-      motivo: "erro",
-      mensagem: "Não foi possível buscar as ações agora. Tente de novo em instantes.",
-    };
+    return reserva();
   }
 }
