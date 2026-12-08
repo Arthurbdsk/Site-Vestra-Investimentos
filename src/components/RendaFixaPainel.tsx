@@ -27,10 +27,17 @@ type TituloTesouro = {
   vencimento: string;
 };
 
+type Debenture = {
+  codigo: string;
+  emissor: string;
+  vencimento: string;
+  spread: number;
+};
+
 type EstadoDados =
   | { fase: "carregando" }
   | { fase: "erro"; mensagem: string }
-  | { fase: "feito"; cdi: number; tesouro: TituloTesouro[]; avisoTesouro: string | null };
+  | { fase: "feito"; cdi: number; tesouro: TituloTesouro[]; debentures: Debenture[]; avisoTesouro: string | null };
 
 function valorAtual(pos: PosicaoRendaFixa): number {
   const dias = Math.max(
@@ -54,6 +61,7 @@ export function RendaFixaPainel({ posicoes }: { posicoes: PosicaoRendaFixa[] }) 
             fase: "feito",
             cdi: json.cdi.taxaAnual,
             tesouro: json.tesouro ?? [],
+            debentures: json.debentures ?? [],
             avisoTesouro: json.avisoTesouro,
           });
         } else {
@@ -140,6 +148,25 @@ export function RendaFixaPainel({ posicoes }: { posicoes: PosicaoRendaFixa[] }) 
               ))}
             </ul>
           </div>
+
+          {estado.debentures.length > 0 && (
+            <div className="mt-10">
+              <p className="font-mono text-[11px] uppercase tracking-widest text-ink-muted">
+                Debêntures (empresas reais, CDI + taxa)
+              </p>
+              <p className="mt-1 text-xs text-ink-muted">
+                Títulos de dívida de empresas, com taxa indicativa do dia
+                publicada pela ANBIMA. Têm risco de crédito, não têm garantia do
+                FGC e pagam IR regressivo.
+              </p>
+              <ul className="mt-3 grid gap-px bg-[var(--rule)] sm:grid-cols-2">
+                {estado.debentures.map((d, i) => (
+                  <DebentureCartao key={d.codigo} deb={d} cdi={estado.cdi} delay={i * 0.05} />
+                ))}
+              </ul>
+            </div>
+          )}
+
         </>
       )}
     </div>
@@ -242,6 +269,46 @@ function CdbCartao({
           const r = await investirRendaFixa(
             "cdb",
             `CDB ${cdb.banco} (${cdb.percentualCdi}% do CDI)`,
+            valor,
+            taxaAnual,
+          );
+          if (r.ok) router.refresh();
+          return r;
+        }}
+      />
+    </motion.li>
+  );
+}
+
+function DebentureCartao({ deb, cdi, delay }: { deb: Debenture; cdi: number; delay: number }) {
+  const router = useRouter();
+  // CDI + spread, compostos (o spread e uma taxa ao ano sobre o DI).
+  const taxaAnual = (1 + cdi) * (1 + deb.spread / 100) - 1;
+
+  return (
+    <motion.li
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay }}
+      className="bg-paper p-5"
+    >
+      <div>
+        <p className="font-semibold text-ink">{deb.emissor}</p>
+        <p className="text-sm text-ink-muted">
+          <span className="font-mono">{deb.codigo}</span> · vencimento {fmtData(deb.vencimento)}
+        </p>
+      </div>
+      <p className="mt-3 font-mono text-lg tabular text-teal">
+        CDI + {numero(deb.spread, 2)}%
+      </p>
+      <p className="font-mono text-xs tabular text-ink-muted">
+        ≈ {numero(taxaAnual * 100, 2)}% ao ano hoje
+      </p>
+      <FormularioInvestir
+        onConfirmar={async (valor) => {
+          const r = await investirRendaFixa(
+            "cdb",
+            `Debênture ${deb.codigo} (${deb.emissor}, CDI + ${numero(deb.spread, 2)}%)`,
             valor,
             taxaAnual,
           );

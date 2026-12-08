@@ -152,6 +152,86 @@ export async function buscarTesouroDireto(cdiAnual = 0.1365): Promise<ResultadoT
 
 export { TESOURO_ATUALIZADO_EM, TITULOS_TESOURO };
 
+export type DebentureCdi = {
+  codigo: string;
+  emissor: string;
+  /** ISO (aaaa-mm-dd). */
+  vencimento: string;
+  /** Spread sobre o CDI, em % ao ano (a taxa indicativa do dia, nao a da emissao). */
+  spread: number;
+};
+
+/**
+ * Debentures reais indexadas ao CDI ("DI + x%"). A ANBIMA publica todo dia
+ * util um arquivo com as debentures negociadas no mercado secundario, com
+ * emissor, codigo, vencimento e a taxa indicativa do dia, de graca e sem
+ * chave. O arquivo e db<aammdd>.txt; se o de hoje ainda nao saiu, voltamos
+ * alguns dias. Devolve [] se a fonte estiver fora do ar.
+ */
+function limparEmissor(bruto: string): string {
+  const semMarcas = bruto.replace(/\(\*+\)/g, "").replace(/\s+/g, " ").trim();
+  return semMarcas
+    .toLowerCase()
+    .split(" ")
+    .map((p) => (["s.a.", "s/a", "sa"].includes(p) ? p.toUpperCase() : p.charAt(0).toUpperCase() + p.slice(1)))
+    .join(" ")
+    .replace(/\b(De|Da|Do|Das|Dos|E)\b/g, (m) => m.toLowerCase());
+}
+
+const doisDigitos = (n: number) => String(n).padStart(2, "0");
+
+export async function buscarDebenturesCDI(limite = 8): Promise<DebentureCdi[]> {
+  try {
+    // Data de Brasilia (UTC-3), pra nao pular um dia perto da meia-noite.
+    const base = Date.now() - 3 * 3_600_000;
+    let texto: string | null = null;
+    for (let i = 0; i < 8 && texto === null; i++) {
+      const d = new Date(base - i * 86_400_000);
+      const aammdd = `${doisDigitos(d.getUTCFullYear() % 100)}${doisDigitos(d.getUTCMonth() + 1)}${doisDigitos(d.getUTCDate())}`;
+      const r = await fetch(
+        `https://www.anbima.com.br/informacoes/merc-sec-debentures/arqs/db${aammdd}.txt`,
+        { next: { revalidate: 6 * 60 * 60 } },
+      );
+      if (r.ok) {
+        const t = new TextDecoder("latin1").decode(await r.arrayBuffer());
+        if (t.includes("@")) texto = t;
+      }
+    }
+    if (!texto) return [];
+
+    const hoje = Date.now();
+    const candidatas: DebentureCdi[] = [];
+    for (const linha of texto.split("\n").slice(3)) {
+      const c = linha.split("@");
+      if (c.length < 10 || !c[3].trim().startsWith("DI +")) continue;
+      const spread = num(c[6]);
+      const [dd, mm, aaaa] = c[2].trim().split("/");
+      const venc = new Date(`${aaaa}-${mm}-${dd}T00:00:00Z`).getTime();
+      // Sem taxa indicativa, vencimento fora de 1 a 7 anos ou spread fora do
+      // comum (papel muito arriscado ou distorcido) ficam de fora.
+      if (!Number.isFinite(spread) || !Number.isFinite(venc)) continue;
+      if (venc < hoje + 365 * 86_400_000 || venc > hoje + 7 * 365 * 86_400_000) continue;
+      if (spread < 0.3 || spread > 2.5) continue;
+      candidatas.push({
+        codigo: c[0].trim(),
+        emissor: limparEmissor(c[1]),
+        vencimento: `${aaaa}-${mm}-${dd}`,
+        spread,
+      });
+    }
+
+    // Uma por emissor (a de menor spread, que costuma ser a de menor risco)
+    // pra lista nao virar so a mesma empresa repetida.
+    const porEmissor = new Map<string, DebentureCdi>();
+    for (const d of candidatas.sort((a, b) => a.spread - b.spread)) {
+      if (!porEmissor.has(d.emissor)) porEmissor.set(d.emissor, d);
+    }
+    return [...porEmissor.values()].slice(0, limite);
+  } catch {
+    return [];
+  }
+}
+
 export type Cdb = {
   id: string;
   banco: string;
