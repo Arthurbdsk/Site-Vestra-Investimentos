@@ -174,17 +174,17 @@ export async function processarOrdens(
   usuarioId: string,
 ): Promise<number> {
   // gatilho so existe depois da migracao 012; sem ela, cai no select antigo.
-  let { data: ordens, error: erroOrdens } = await supabase
+  let { data: ordens, error: erroOrdens } = (await supabase
     .from("ordens_pendentes")
     .select("id, ticker, tipo, quantidade, preco_alvo, executar_na_abertura, gatilho")
     .eq("usuario_id", usuarioId)
-    .eq("status", "pendente");
+    .eq("status", "pendente")) as { data: OrdemPendente[] | null; error: unknown };
   if (erroOrdens) {
-    ({ data: ordens } = await supabase
+    ({ data: ordens } = (await supabase
       .from("ordens_pendentes")
       .select("id, ticker, tipo, quantidade, preco_alvo, executar_na_abertura")
       .eq("usuario_id", usuarioId)
-      .eq("status", "pendente"));
+      .eq("status", "pendente")) as { data: OrdemPendente[] | null });
   }
 
   if (!ordens || ordens.length === 0) return 0;
