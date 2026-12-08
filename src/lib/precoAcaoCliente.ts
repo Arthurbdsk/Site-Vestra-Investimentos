@@ -54,7 +54,37 @@ async function buscarUmaVez(ticker: string): Promise<AcaoB3 | null> {
   throw new Error("falhou");
 }
 
-/** Devolve a acao com preco, `null` se a B3 nao a retornou, ou lanca se a busca falhou de vez. */
+/**
+ * Plano B: o historico (o mesmo que desenha o mini-grafico) costuma responder
+ * mesmo quando a busca por lista falha. O ultimo fechamento vira o preco e a
+ * variacao e contra o fechamento anterior.
+ */
+async function precoPeloHistorico(ticker: string): Promise<AcaoB3 | null> {
+  try {
+    const r = await fetch(`/api/historico?ticker=${encodeURIComponent(ticker)}&periodo=1mo`);
+    if (!r.ok) return null;
+    const json = await r.json();
+    const serie: { preco: number }[] = Array.isArray(json.serie) ? json.serie : [];
+    if (serie.length === 0) return null;
+    const atual = serie[serie.length - 1].preco;
+    if (!Number.isFinite(atual) || atual <= 0) return null;
+    const anterior = serie.length > 1 ? serie[serie.length - 2].preco : atual;
+    return {
+      ticker,
+      nome: ticker,
+      preco: atual,
+      variacao: anterior > 0 ? ((atual - anterior) / anterior) * 100 : 0,
+      setor: null,
+      volume: null,
+      valorMercado: null,
+      logo: null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** Devolve a acao com preco, ou `null` se nem a busca nem o historico a retornaram. */
 export function buscarPrecoAcao(ticker: string): Promise<AcaoB3 | null> {
   const guardado = cache.get(ticker);
   if (guardado && guardado.at > Date.now() - TTL_MS) return Promise.resolve(guardado.acao);
@@ -62,8 +92,9 @@ export function buscarPrecoAcao(ticker: string): Promise<AcaoB3 | null> {
   const andamento = emVoo.get(ticker);
   if (andamento) return andamento;
 
-  const p = agendar(() => buscarUmaVez(ticker))
-    .then((acao) => {
+  const p = agendar(() => buscarUmaVez(ticker).catch(() => null))
+    .then(async (acao) => {
+      if (acao?.preco == null) acao = await precoPeloHistorico(ticker);
       cache.set(ticker, { at: Date.now(), acao });
       return acao;
     })

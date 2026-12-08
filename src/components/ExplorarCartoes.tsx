@@ -37,6 +37,7 @@ export function CartaoAcaoPopular({
   aoVerDetalhe: (ticker: string) => void;
 }) {
   const [dados, setDados] = useState<{ preco: number; variacao: number; logo: string | null } | null>(null);
+  const [buscaTerminou, setBuscaTerminou] = useState(false);
 
   useEffect(() => {
     if (dadosPre) return;
@@ -48,7 +49,10 @@ export function CartaoAcaoPopular({
           setDados({ preco: encontrada.preco, variacao: encontrada.variacao ?? 0, logo: encontrada.logo ?? null });
         }
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelado) setBuscaTerminou(true);
+      });
     return () => {
       cancelado = true;
     };
@@ -59,7 +63,7 @@ export function CartaoAcaoPopular({
       ? { preco: dadosPre.preco, variacao: dadosPre.variacao ?? 0, logo: dadosPre.logo }
       : null
     : dados;
-  const semDadosDisponiveis = Boolean(dadosPre) && dadosPre!.preco == null;
+  const semDadosDisponiveis = dadosPre ? dadosPre.preco == null : buscaTerminou && !dados;
 
   return (
     <motion.li
