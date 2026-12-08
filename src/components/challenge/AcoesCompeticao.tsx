@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Loader2, Trophy, Copy, Check } from "lucide-react";
 import { entrarCompeticao, operarCompeticao } from "@/app/competicoes/operacoes";
 import { TESE_MAXIMA, TESE_MINIMA, validarOrdem } from "@/lib/challenge";
+import { BuscaMercadosGlobais } from "./BuscaMercadosGlobais";
 
 const campo =
   "w-full border border-[var(--rule)] bg-paper px-3 py-2 text-sm text-ink outline-none focus:border-blue";
@@ -140,8 +141,8 @@ export function FormOrdemCompeticao({
           <input
             id="ordem-ticker"
             value={ticker}
-            onChange={(e) => setTicker(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 7))}
-            placeholder="PETR4, AAPL..."
+            onChange={(e) => setTicker(e.target.value.toUpperCase().replace(/[^A-Z0-9.&-]/g, "").slice(0, 14))}
+            placeholder="PETR4, AAPL, 7203.T..."
             list={tipo === "venda" ? "tickers-carteira" : undefined}
             className={`${campo} font-mono uppercase`}
           />
@@ -164,6 +165,8 @@ export function FormOrdemCompeticao({
         </div>
       </div>
 
+      {tipo === "compra" && <BuscaMercadosGlobais aoEscolher={setTicker} />}
+
       <div>
         <label htmlFor="ordem-tese" className={rotulo}>
           Tese {teseObrigatoria ? "(obrigatória)" : "(opcional)"}
@@ -185,7 +188,7 @@ export function FormOrdemCompeticao({
 
       <p className="text-xs leading-relaxed text-ink-muted">
         A ordem é executada a mercado, pelo preço confirmado no servidor no
-        momento do envio. Ações americanas são convertidas para reais.
+        momento do envio. Ações de fora do Brasil são convertidas para reais pela cotação do dia.
       </p>
 
       <button

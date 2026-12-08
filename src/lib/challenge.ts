@@ -5,6 +5,8 @@
  * resposta rapida no formulario, antes de ir ao servidor.
  */
 
+import { ehTickerGlobal } from "./mercadosGlobais";
+
 export type StatusCompeticao = "agendada" | "aberta" | "encerrada";
 
 export type LinhaRanking = {
@@ -156,8 +158,11 @@ export type DadosOrdem = {
 };
 
 export function validarOrdem(d: DadosOrdem): string | null {
-  if (!/^[A-Z][A-Z0-9]{0,6}$/.test(d.ticker.trim().toUpperCase())) {
-    return "Informe o código do ativo (ex: PETR4 ou AAPL).";
+  const t = d.ticker.trim().toUpperCase();
+  // B3 (PETR4), EUA (AAPL) ou outra bolsa com sufixo (7203.T, 0700.HK).
+  const valido = /^[A-Z][A-Z0-9]{0,6}$/.test(t) || ehTickerGlobal(t);
+  if (!valido) {
+    return "Informe o código do ativo (ex: PETR4, AAPL ou 7203.T).";
   }
   if (!Number.isInteger(d.quantidade) || d.quantidade <= 0) {
     return "A quantidade precisa ser de pelo menos 1 cota.";
