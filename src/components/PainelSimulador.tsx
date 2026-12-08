@@ -45,6 +45,7 @@ import { Onboarding } from "./app/Onboarding";
 import { calcularNivel } from "@/lib/nivelInvestidor";
 import { nivelMinimoDaAba } from "@/lib/desbloqueios";
 import { cancelarOrdemLimitada } from "@/app/simulador/operacoes";
+import { verificarOrdensPendentes } from "@/app/simulador/verificarOrdens";
 import { ACOES } from "@/lib/acoes";
 import { ativoPorTicker } from "@/lib/ativos";
 import { FIIS } from "@/lib/fiis";
@@ -155,6 +156,30 @@ export function PainelSimulador({
   // meio da ferramenta sem ela ver onde estava.
   const [aba, setAba] = useState<Aba>("inicio");
   const router = useRouter();
+
+  // Ordens limitadas e stop gain/loss: com a tela aberta, reconfere a cada
+  // 30 s (so com a aba visivel e se houver ordem pendente) e atualiza a
+  // carteira quando alguma executa. Sem isso, a ordem so rodava ao recarregar.
+  const temOrdemPendente = ordensPendentes.length > 0 && !visitante;
+  useEffect(() => {
+    if (!temOrdemPendente) return;
+    let emAndamento = false;
+    async function conferir() {
+      if (emAndamento || document.visibilityState !== "visible") return;
+      emAndamento = true;
+      try {
+        const { executadas } = await verificarOrdensPendentes();
+        if (executadas > 0) router.refresh();
+      } catch {
+        // Falha de rede: tenta de novo no proximo ciclo.
+      } finally {
+        emAndamento = false;
+      }
+    }
+    conferir();
+    const id = setInterval(conferir, 30_000);
+    return () => clearInterval(id);
+  }, [temOrdemPendente, router]);
   const [ordem, setOrdem] = useState<OrdemAberta | null>(null);
   const [detalhe, setDetalhe] = useState<string | null>(null);
   const [mostrarCartao, setMostrarCartao] = useState(false);

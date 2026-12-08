@@ -163,19 +163,25 @@ async function processarAlertas(
   }
 }
 
-async function processarOrdens(
+/**
+ * Devolve quantas ordens foram executadas agora. Exportada porque a tela
+ * do simulador tambem chama isso de tempos em tempos (verificarOrdens.ts),
+ * em vez de so ao carregar a pagina.
+ */
+export async function processarOrdens(
   supabase: Awaited<ReturnType<typeof criarClienteServidor>>,
   usuarioId: string,
-) {
+): Promise<number> {
   const { data: ordens } = await supabase
     .from("ordens_pendentes")
     .select("id, ticker, tipo, quantidade, preco_alvo, executar_na_abertura")
     .eq("usuario_id", usuarioId)
     .eq("status", "pendente");
 
-  if (!ordens || ordens.length === 0) return;
+  if (!ordens || ordens.length === 0) return 0;
 
   const agora = new Date();
+  let executadas = 0;
 
   for (const ordem of ordens as OrdemPendente[]) {
     if (ordem.executar_na_abertura) {
@@ -210,8 +216,11 @@ async function processarOrdens(
       // Ex: saldo ou cotas insuficientes agora. Deixa pendente pra
       // tentar de novo na proxima visita.
       console.error(`[ordens] ordem ${ordem.id} (${ordem.ticker}) nao executou:`, resultado.mensagem);
+    } else if (resultado?.ok) {
+      executadas++;
     }
   }
+  return executadas;
 }
 
 async function processarDividendos(
