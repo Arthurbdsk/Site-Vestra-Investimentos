@@ -38,7 +38,7 @@ async function carregar(): Promise<{ edicoes: EdicaoOficial[]; destaque: Competi
 
 const COMO_FUNCIONA = [
   ["Mesmo ponto de partida", "Todo mundo recebe o mesmo capital fictício, numa carteira só da competição."],
-  ["Cotações reais", "Ações do Brasil e dos EUA, executadas pelo preço confirmado no servidor do Vestra."],
+  ["Cotações reais", "Ações do Brasil, dos EUA, do Japão, da China e de outros mercados, convertidas pra reais e executadas pelo preço confirmado no servidor do Vestra."],
   ["Decisões registradas", "Cada ordem leva uma tese escrita: o que você viu e por que entrou."],
   ["Resultado definitivo", "No encerramento o patrimônio de todos é congelado e o pódio fica registrado aqui."],
 ] as const;
